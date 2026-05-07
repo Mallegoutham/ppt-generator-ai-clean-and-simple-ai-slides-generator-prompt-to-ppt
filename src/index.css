@@ -1,19 +1,43 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-cinematic-bg: #0A051E;
+  --color-cinematic-violet: #7B2FFF;
+  --color-cinematic-blue: #3B6FFF;
+  --color-cinematic-pink: #C026D3;
+  --color-cinematic-text: #C0C8D8;
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   body {
-    @apply bg-[#F8F9FA] text-[#1A1A1A] transition-colors duration-300;
+    @apply bg-cinematic-bg text-cinematic-text transition-colors duration-500 font-sans antialiased;
   }
   
-  .dark body {
-    @apply bg-[#0F172A] text-white;
+  h1, h2, h3, h4, h5, h6 {
+    @apply text-white font-bold;
+  }
+}
+
+@layer utilities {
+  .glass {
+    @apply backdrop-blur-xl bg-white/5 border border-white/10 shadow-2xl;
+  }
+  
+  .glass-dark {
+    @apply backdrop-blur-xl bg-black/40 border border-white/5 shadow-2xl;
+  }
+
+  .shadow-glow-violet {
+    box-shadow: 0 0 20px rgba(107, 33, 255, 0.4);
+  }
+
+  .shadow-glow-blue {
+    box-shadow: 0 0 20px rgba(59, 111, 255, 0.4);
   }
 }

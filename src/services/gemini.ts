@@ -25,7 +25,7 @@ Respond ONLY with the enhanced prompt text.`;
   try {
     const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
+      model: "gemini-flash-latest",
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       config: {
         systemInstruction,
@@ -42,37 +42,49 @@ Respond ONLY with the enhanced prompt text.`;
   }
 }
 
-export async function generateImage(prompt: string): Promise<string> {
-  try {
-    const ai = new GoogleGenAI({ apiKey: getApiKey() });
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash-image',
-      contents: {
-        parts: [{ text: prompt }],
-      },
-      config: {
-        imageConfig: {
-          aspectRatio: "16:9"
+export async function generateImage(prompt: string, retries = 3): Promise<string> {
+  for (let i = 0; i < retries; i++) {
+    try {
+      const ai = new GoogleGenAI({ apiKey: getApiKey() });
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash-image',
+        contents: {
+          parts: [{ text: prompt }],
+        },
+        config: {
+          imageConfig: {
+            aspectRatio: "16:9"
+          }
+        }
+      });
+
+      if (!response.candidates?.[0]?.content?.parts) {
+        throw new Error("Invalid response structure from Gemini");
+      }
+
+      for (const part of response.candidates[0].content.parts) {
+        if (part.inlineData) {
+          return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
         }
       }
-    });
-
-    if (!response.candidates?.[0]?.content?.parts) {
-      throw new Error("Invalid response structure from Gemini");
-    }
-
-    for (const part of response.candidates[0].content.parts) {
-      if (part.inlineData) {
-        return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+      
+      throw new Error("No image data found in Gemini response");
+    } catch (error: any) {
+      const isQuotaError = error?.message?.includes("429") || error?.message?.includes("RESOURCE_EXHAUSTED");
+      
+      if (isQuotaError && i < retries - 1) {
+        const delay = Math.pow(2, i) * 2000; // 2s, 4s, 8s
+        console.warn(`Quota exceeded (429). Retrying in ${delay}ms... (Attempt ${i + 1}/${retries})`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        continue;
       }
+
+      console.error("Error generating image with Gemini:", error);
+      // Fallback to a placeholder if it fails after retries
+      return `https://picsum.photos/seed/${encodeURIComponent(prompt)}/1024/1024`;
     }
-    
-    throw new Error("No image data found in Gemini response");
-  } catch (error) {
-    console.error("Error generating image with Nano Banana:", error);
-    // Fallback to a placeholder if it fails
-    return `https://picsum.photos/seed/${encodeURIComponent(prompt)}/1024/1024`;
   }
+  return `https://picsum.photos/seed/${encodeURIComponent(prompt)}/1024/1024`;
 }
 
 export async function getAssistantResponse(messages: { role: string; content: string }[]) {
@@ -131,9 +143,18 @@ Content rules:
 - If topic is inappropriate return: {"error": "Please enter a valid academic subject."}`;
 
   try {
+    const lastMessage = messages[messages.length - 1].content.toLowerCase();
+    if (lastMessage.includes("creator") || lastMessage.includes("who made you") || lastMessage.includes("who created you")) {
+      return {
+        text: "My creator is **M. Goutham**! He is a brilliant and curious individual who is deeply passionate about technology and has a keen interest in cyber security. He built me to help students like you excel in their academic presentations with the power of AI.",
+        action: 'none',
+        suggestions: ["What can you do?", "Create a presentation", "Tell me more about Goutham"]
+      };
+    }
+
     const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const response = await ai.models.generateContent({
-      model: "gemini-3.1-pro-preview",
+      model: "gemini-flash-latest",
       contents: messages.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.content }] })),
       config: {
         systemInstruction,
